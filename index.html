@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111118">
+<title>Ranking Filter</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="setup">
+  <h1>Ranking Filter</h1>
+  <p class="sub">Build your own blind ranking filter, play it on camera and save the video.</p>
+
+  <h2>1. Type</h2>
+  <div class="modes" role="radiogroup" aria-label="Filter type">
+    <label><input type="radio" name="mode" value="rank"><span><b>Rank list</b><small>Place each item on a number, 1 to N</small></span></label>
+    <label><input type="radio" name="mode" value="binary"><span><b>This or that</b><small>Sort each item into one of two groups</small></span></label>
+    <label><input type="radio" name="mode" value="tier"><span><b>Tier list</b><small>Sort each item into S, A, B ...</small></span></label>
+  </div>
+
+  <h2>2. Data set</h2>
+  <div class="row">
+    <select id="dataset" aria-label="Data set"></select>
+    <button type="button" id="dsEdit">Edit</button>
+    <button type="button" id="dsNew">New</button>
+  </div>
+  <p class="hint" id="dsInfo"></p>
+
+  <h2>3. Options</h2>
+  <label class="field"><span id="countLabel">Number of ranking fields</span>
+    <input type="number" id="count" min="2" inputmode="numeric">
+  </label>
+  <div id="binaryOpts" class="row" hidden>
+    <label class="field"><span>Left group</span><input type="text" id="binA" maxlength="20"></label>
+    <label class="field"><span>Right group</span><input type="text" id="binB" maxlength="20"></label>
+  </div>
+  <label class="field" id="tierOpts" hidden><span>Tiers, best first, separated by commas</span>
+    <input type="text" id="tiers" maxlength="60">
+  </label>
+  <label class="field"><span>Title shown in the video</span>
+    <input type="text" id="title" maxlength="40">
+  </label>
+
+  <button type="button" id="start" class="primary">Open camera</button>
+</main>
+
+<section id="play" hidden>
+  <div class="stage"><canvas id="cv" width="720" height="1280"></canvas></div>
+  <p id="camNote" hidden></p>
+  <div class="bar">
+    <button type="button" id="back">Back</button>
+    <button type="button" id="flip">Flip</button>
+    <button type="button" id="rec" class="rec">Record</button>
+    <button type="button" id="go">Start</button>
+  </div>
+</section>
+
+<dialog id="dsDialog">
+  <form method="dialog">
+    <h2 id="dsDialogTitle">Data set</h2>
+    <label class="field"><span>Name</span><input type="text" id="dsName" maxlength="40" required></label>
+    <label class="field"><span>Items, one per line</span><textarea id="dsItems" rows="10"></textarea></label>
+    <div class="row">
+      <button type="button" id="dsDelete" class="danger">Delete</button>
+      <span class="grow"></span>
+      <button type="button" id="dsCancel">Cancel</button>
+      <button type="button" id="dsSave" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="recDialog">
+  <h2>Your video</h2>
+  <video id="recVideo" controls playsinline></video>
+  <div class="row">
+    <button type="button" id="recClose">Discard</button>
+    <span class="grow"></span>
+    <button type="button" id="recShare" hidden>Share</button>
+    <a id="recSave" class="button primary">Save video</a>
+  </div>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
