@@ -50,6 +50,8 @@ const el = {
   binA: $('#binA'), binB: $('#binB'), tiers: $('#tiers'), title: $('#title'),
   cv: $('#cv'), camNote: $('#camNote'), rec: $('#rec'), go: $('#go'), flip: $('#flip'),
   dsDialog: $('#dsDialog'), dsName: $('#dsName'), dsItems: $('#dsItems'), dsDelete: $('#dsDelete'),
+  board: $('#board'), boardTitle: $('#boardTitle'), boardRows: $('#boardRows'), boardPool: $('#boardPool'), boardSave: $('#boardSave'),
+  dsFile: $('#dsFile'), picDialog: $('#picDialog'), picImg: $('#picImg'), picSave: $('#picSave'), picShare: $('#picShare'),
   recDialog: $('#recDialog'), recVideo: $('#recVideo'), recSave: $('#recSave'), recShare: $('#recShare'),
 };
 
@@ -112,6 +114,11 @@ el.dataset.addEventListener('change', () => {
 
 /* data set editor */
 
+// Items may be separated by ";" or by line breaks.
+function parseItems(text) {
+  return [...new Set(text.split(/[;\n]/).map((s) => s.trim()).filter(Boolean))];
+}
+
 let editingId = null;
 function openEditor(ds) {
   editingId = ds ? ds.id : null;
@@ -126,7 +133,7 @@ $('#dsEdit').addEventListener('click', () => { readSetup(); openEditor(currentDa
 $('#dsCancel').addEventListener('click', () => el.dsDialog.close());
 $('#dsSave').addEventListener('click', () => {
   const name = el.dsName.value.trim();
-  const items = [...new Set(el.dsItems.value.split('\n').map((s) => s.trim()).filter(Boolean))];
+  const items = parseItems(el.dsItems.value);
   if (!name) { el.dsName.focus(); return; }
   if (!items.length) { el.dsItems.focus(); return; }
   if (editingId) {
@@ -142,6 +149,14 @@ $('#dsSave').addEventListener('click', () => {
   save(LS_SET, settings);
   el.dsDialog.close();
   renderSetup();
+});
+el.dsFile.addEventListener('change', async () => {
+  const file = el.dsFile.files[0];
+  el.dsFile.value = ''; // so the same file can be chosen again
+  if (!file) return;
+  const text = await file.text();
+  el.dsItems.value = parseItems(el.dsItems.value + '\n' + text).join('\n');
+  if (!el.dsName.value.trim()) el.dsName.value = file.name.replace(/\.[^.]+$/, '').slice(0, 40);
 });
 el.dsDelete.addEventListener('click', () => {
   const ds = datasets.find((d) => d.id === editingId);
@@ -248,7 +263,7 @@ document.addEventListener('keydown', (e) => {
 
 /* ---------- drawing ---------- */
 
-const ctx = el.cv.getContext('2d');
+let ctx = el.cv.getContext('2d'); // drawPicture() points this at its own canvas while it draws
 const video = document.createElement('video');
 video.muted = true;
 video.playsInline = true;
@@ -484,6 +499,14 @@ function pickMime() {
   return types.find((t) => MediaRecorder.isTypeSupported(t)) || '';
 }
 
+function fileName(ext) {
+  const slug = (config ? config.title : 'ranking').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'ranking';
+  const d = new Date();
+  const stamp = [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()]
+    .map((n) => String(n).padStart(2, '0')).join('');
+  return slug + '-' + stamp + ext;
+}
+
 function startRecording() {
   if (!window.MediaRecorder || !el.cv.captureStream) {
     alert('This browser cannot record video. Try Chrome.');
@@ -529,11 +552,7 @@ function finishRecording() {
   const blob = new Blob(recChunks, { type });
   recChunks = [];
   if (!blob.size) return;
-  const slug = (config ? config.title : 'ranking').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'ranking';
-  const d = new Date();
-  const stamp = [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()]
-    .map((n) => String(n).padStart(2, '0')).join('');
-  const name = slug + '-' + stamp + (type === 'video/mp4' ? '.mp4' : '.webm');
+  const name = fileName(type === 'video/mp4' ? '.mp4' : '.webm');
   recFile = new File([blob], name, { type });
   recUrl = URL.createObjectURL(blob);
   el.recVideo.src = recUrl;
@@ -556,6 +575,175 @@ el.recDialog.addEventListener('close', () => {
   const url = recUrl;
   setTimeout(() => URL.revokeObjectURL(url), 60000);
   recFile = null;
+});
+
+/* ---------- picture board (no camera) ---------- */
+
+// Every item is visible at once. Container -1 is the pool of unplaced items, 0..n-1 are the rows.
+let board = null;
+
+function newBoard() {
+  const rank = config.mode === 'rank';
+  board = {
+    rank,
+    title: config.title,
+    rows: rank
+      ? Array.from({ length: config.count }, (_, i) => ({ label: (i + 1) + '.', color: TIER_COLORS[i], items: [] }))
+      : config.groups.map((g) => ({ label: g.label, color: g.color, items: [] })),
+    // "Number of items" below the full set means a random selection, as in the camera game.
+    pool: rank || config.count >= config.items.length ? config.items.slice() : shuffle(config.items).slice(0, config.count),
+    selected: null,
+  };
+  renderBoard();
+}
+
+function boardList(c) { return c < 0 ? board.pool : board.rows[c].items; }
+
+function chipEl(item) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'chip' + (item === board.selected ? ' sel' : '');
+  b.textContent = item;
+  b.dataset.item = item;
+  return b;
+}
+
+function renderBoard() {
+  el.boardTitle.textContent = board.title;
+  el.boardRows.textContent = '';
+  board.rows.forEach((r, i) => {
+    const row = document.createElement('div');
+    row.className = 'tierrow';
+    row.dataset.c = i;
+    const label = document.createElement('div');
+    label.className = 'tierlabel';
+    label.textContent = r.label;
+    label.style.background = r.color;
+    const items = document.createElement('div');
+    items.className = 'tieritems';
+    r.items.forEach((item) => items.appendChild(chipEl(item)));
+    row.append(label, items);
+    el.boardRows.appendChild(row);
+  });
+  el.boardPool.textContent = '';
+  board.pool.forEach((item) => el.boardPool.appendChild(chipEl(item)));
+  el.board.classList.toggle('picking', board.selected !== null);
+  el.boardSave.disabled = !board.rows.some((r) => r.items.length);
+}
+
+el.board.addEventListener('click', (e) => {
+  const cont = e.target.closest('[data-c]');
+  if (!board || !cont) return;
+  const target = Number(cont.dataset.c);
+  const chip = e.target.closest('.chip');
+  const item = chip ? chip.dataset.item : null;
+  const sel = board.selected;
+  const from = sel === null ? null : board.rows.findIndex((r) => r.items.includes(sel));
+  if (sel === null || from === target) {
+    // nothing to move: pick up the tapped item, or put the selection down
+    board.selected = item === sel ? null : item;
+  } else {
+    const src = boardList(from), dst = boardList(target);
+    src.splice(src.indexOf(sel), 1);
+    if (board.rank && target >= 0 && dst.length) src.push(dst.pop()); // a rank holds one item: swap
+    dst.push(sel);
+    board.selected = null;
+  }
+  renderBoard();
+});
+
+function drawPicture() {
+  const PW = 1080, pad = 40, labelW = 170, size = 34, top = 150;
+  const cv = document.createElement('canvas');
+  const playCtx = ctx;
+  ctx = cv.getContext('2d');
+  try {
+    const x0 = pad + labelW + 16, maxW = PW - pad - 16 - x0;
+    const rows = board.rows.map((r) => {
+      const chips = layoutChips(r.items, size, x0, maxW, Infinity);
+      const last = chips[chips.length - 1];
+      const contentH = last ? last.y + last.h : 0;
+      return { r, chips, contentH, h: Math.max(120, contentH + 36) };
+    });
+    cv.width = PW;
+    cv.height = top + rows.reduce((sum, row) => sum + row.h, 0) + pad;
+    ctx.fillStyle = '#111118';
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    fitFont(board.title, PW - pad * 2, 60, 28);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(clip(board.title, PW - pad * 2), PW / 2, 80);
+    let y = top;
+    for (const { r, chips, contentH, h } of rows) {
+      box(pad, y + 4, PW - pad * 2, h - 8, 16, '#24243a');
+      box(pad, y + 4, labelW, h - 8, 16, r.color);
+      ctx.textAlign = 'center';
+      fitFont(r.label, labelW - 20, 60, 18);
+      ctx.fillStyle = '#111';
+      ctx.fillText(clip(r.label, labelW - 20), pad + labelW / 2, y + h / 2 + 2);
+      setFont(size, 700);
+      ctx.textAlign = 'left';
+      const cy = y + (h - contentH) / 2;
+      for (const c of chips) {
+        box(c.x, cy + c.y, c.w, c.h, c.h / 2, '#f2f2f7');
+        ctx.fillStyle = '#111';
+        ctx.fillText(c.text, c.x + size * 0.5, cy + c.y + c.h / 2 + 1);
+      }
+      y += h;
+    }
+  } finally {
+    ctx = playCtx;
+  }
+  return cv;
+}
+
+let picUrl = '', picFile = null;
+
+el.boardSave.addEventListener('click', () => {
+  drawPicture().toBlob((blob) => {
+    if (!blob) { alert('The picture could not be created.'); return; }
+    const name = fileName('.png');
+    picFile = new File([blob], name, { type: 'image/png' });
+    picUrl = URL.createObjectURL(blob);
+    el.picImg.src = picUrl;
+    el.picSave.href = picUrl;
+    el.picSave.download = name;
+    el.picShare.hidden = !(navigator.canShare && navigator.canShare({ files: [picFile] }));
+    el.picDialog.showModal();
+  }, 'image/png');
+});
+el.picShare.addEventListener('click', () => {
+  navigator.share({ files: [picFile], title: picFile.name }).catch(() => {});
+});
+$('#picClose').addEventListener('click', () => el.picDialog.close());
+el.picDialog.addEventListener('close', () => {
+  el.picImg.removeAttribute('src');
+  const url = picUrl;
+  setTimeout(() => URL.revokeObjectURL(url), 60000); // let a just-clicked download start first
+  picFile = null;
+});
+
+$('#openBoard').addEventListener('click', () => {
+  readSetup();
+  const c = buildConfig();
+  if (c.error) { alert(c.error); return; }
+  config = c;
+  newBoard();
+  el.setup.hidden = true;
+  el.board.hidden = false;
+  scrollTo(0, 0);
+});
+$('#boardReset').addEventListener('click', () => {
+  if (board.rows.some((r) => r.items.length) && !confirm('Move all items back and start again?')) return;
+  newBoard();
+});
+$('#boardBack').addEventListener('click', () => {
+  if (board.rows.some((r) => r.items.length) && !confirm('Leave this board? Your placements will be lost.')) return;
+  board = null;
+  el.board.hidden = true;
+  el.setup.hidden = false;
+  renderSetup();
 });
 
 /* ---------- screen switching ---------- */

@@ -46,8 +46,23 @@
     <input type="text" id="title" maxlength="40">
   </label>
 
-  <button type="button" id="start" class="primary">Open camera</button>
+  <button type="button" id="start" class="primary">Play on camera (video)</button>
+  <button type="button" id="openBoard">Make a picture (no video)</button>
 </main>
+
+<section id="board" hidden>
+  <div class="row boardbar">
+    <button type="button" id="boardBack">Back</button>
+    <span class="grow"></span>
+    <button type="button" id="boardReset">Reset</button>
+    <button type="button" id="boardSave" class="primary">Save picture</button>
+  </div>
+  <h1 id="boardTitle"></h1>
+  <p class="hint">Tap an item, then tap the row where it goes. Tap a placed item to pick it up again.</p>
+  <div id="boardRows"></div>
+  <h2>Items</h2>
+  <div id="boardPool" data-c="-1"></div>
+</section>
 
 <section id="play" hidden>
   <div class="stage"><canvas id="cv" width="720" height="1280"></canvas></div>
@@ -64,7 +79,8 @@
   <form method="dialog">
     <h2 id="dsDialogTitle">Data set</h2>
     <label class="field"><span>Name</span><input type="text" id="dsName" maxlength="40" required></label>
-    <label class="field"><span>Items, one per line</span><textarea id="dsItems" rows="10"></textarea></label>
+    <label class="field"><span>Items, separated by ; or one per line</span><textarea id="dsItems" rows="10" placeholder="Apple; Banana; Mango"></textarea></label>
+    <label class="button filebtn">Import text file<input type="file" id="dsFile" accept=".txt,.csv,text/plain,text/csv" hidden></label>
     <div class="row">
       <button type="button" id="dsDelete" class="danger">Delete</button>
       <span class="grow"></span>
@@ -82,6 +98,17 @@
     <span class="grow"></span>
     <button type="button" id="recShare" hidden>Share</button>
     <a id="recSave" class="button primary">Save video</a>
+  </div>
+</dialog>
+
+<dialog id="picDialog">
+  <h2>Your picture</h2>
+  <img id="picImg" alt="Finished ranking">
+  <div class="row">
+    <button type="button" id="picClose">Close</button>
+    <span class="grow"></span>
+    <button type="button" id="picShare" hidden>Share</button>
+    <a id="picSave" class="button primary">Save picture</a>
   </div>
 </dialog>
 
